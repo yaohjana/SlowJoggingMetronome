@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<meta name="theme-color" content="#0b0c0f">
+<meta name="description" content="專業超慢跑節拍器，支援語音鼓勵與精準節拍">
+<title>超慢跑節拍器 Pro</title>
+<style>
+  :root{ 
+    --bg:#0b0c0f; --fg:#eaeff4; --muted:#94a3b8; --card:#161a20; --border:#ffffff15;
+    --accent:#4ea1ff; --ok:#1dd1a1; --warn:#fbc531; --hot:#ff8f3c; --danger:#ff4d4f; 
+    --ring-focus:#ffffff40;
+    --font-sys: system-ui,-apple-system,"Noto Sans TC",Segoe UI,Roboto,sans-serif;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  
+  body{ 
+    margin:0; font-family:var(--font-sys); color:var(--fg); 
+    background:linear-gradient(180deg,#0b0c0f 0%,#11141a 100%); 
+    min-height:100vh; display:flex; flex-direction:column;
+    overflow-x:hidden;
+  }
+
+  .container{ max-width:1000px; margin:0 auto; padding:20px; width:100%; flex:1; display:flex; flex-direction:column; }
+  
+  /* Header */
+  header { margin-bottom:20px; }
+  h1{ font-size:clamp(24px,5vw,32px); margin:0 0 8px; font-weight:800; letter-spacing:-0.5px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .badge { font-size:11px; padding:3px 8px; background:#ffffff10; border:1px solid #ffffff15; border-radius:99px; color:var(--muted); font-weight:400; letter-spacing:0.5px; text-transform:uppercase; }
+  .sub{ color:var(--muted); margin:0; font-size:15px; line-height:1.5; }
+
+  /* Grid System */
+  .grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:12px; margin-bottom:24px; }
+  
+  /* Preset Cards */
+  .card{ 
+    background:var(--card); border:1px solid #ffffff00; padding:16px; border-radius:18px; 
+    cursor:pointer; position:relative; outline:none; text-align:left;
+    transition:transform .1s cubic-bezier(0.4, 0, 0.2, 1), filter .2s;
+    user-select:none;
+  }
+  .card:focus-visible{ box-shadow:0 0 0 3px var(--ring-focus) }
+  .card.preset{ color:#0a0f14; background:var(--btn-bg); overflow:hidden; }
+  .card.preset::after{ content:''; position:absolute; inset:0; background:linear-gradient(180deg, #ffffff20, transparent); opacity:0.5; }
+  .card.preset:active{ transform:scale(0.96); filter:brightness(0.9); }
+  
+  /* Preset Colors */
+  .c-blue{ --btn-bg:#4ea1ff; } .c-green{ --btn-bg:#1dd1a1; } .c-yellow{ --btn-bg:#fbc531; } .c-orange{ --btn-bg:#ff8f3c; } .c-red{ --btn-bg:#ff4d4f; }
+  
+  .tag{ font-size:12px; font-weight:600; opacity:0.85; display:flex; align-items:center; gap:6px; margin-bottom:4px; }
+  .bpm-display{ font-weight:800; font-size:32px; letter-spacing:-1px; line-height:1.1; }
+  .name{ font-size:14px; font-weight:500; opacity:0.9; margin-top:2px; }
+
+  /* Control Panel */
+  .panel{ background:var(--card); border:1px solid var(--border); border-radius:24px; padding:20px; display:flex; flex-direction:column; gap:20px; box-shadow:0 20px 40px -10px #00000080; }
+  
+  .info-bar{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding-bottom:16px; border-bottom:1px solid var(--border); }
+  .pill{ padding:6px 12px; border-radius:8px; background:#ffffff08; font-size:13px; color:var(--muted); border:1px solid transparent; transition:border-color .2s; }
+  .pill strong{ color:var(--fg); font-weight:600; }
+  .pill.active{ border-color:var(--accent); color:var(--fg); background:linear-gradient(90deg, var(--accent) -500%, transparent); }
+
+  .controls{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  .actions{ display:flex; gap:10px; flex-wrap:wrap; }
+
+  /* Buttons & Inputs */
+  .btn{ 
+    border:none; background:#ffffff10; color:var(--fg); padding:0 20px; height:44px; 
+    border-radius:12px; cursor:pointer; font-size:15px; font-weight:600; 
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    transition:all .2s; outline:none; font-family:inherit;
+  }
+  .btn:hover:not(:disabled){ background:#ffffff20; }
+  .btn:active:not(:disabled){ transform:translateY(1px); }
+  .btn:focus-visible{ box-shadow:0 0 0 3px var(--ring-focus); }
+  .btn[disabled]{ opacity:0.4; cursor:not-allowed; }
+  
+  .btn.primary{ background:var(--accent); color:#000; box-shadow:0 4px 12px -2px #00000060; }
+  .btn.primary:hover:not(:disabled){ filter:brightness(1.1); background:var(--accent); }
+  .btn.danger{ background:#2d1a1c; color:#ff4d4f; border:1px solid #ff4d4f40; }
+  .btn.danger:hover:not(:disabled){ background:#ff4d4f; color:#fff; }
+
+  .select-wrap { position:relative; min-width:180px; }
+  .select{ 
+    width:100%; appearance:none; -webkit-appearance:none;
+    background:#0b0c0f; border:1px solid var(--border); color:var(--fg); 
+    padding:0 36px 0 14px; height:44px; border-radius:12px; font-size:14px; 
+    cursor:pointer; outline:none; font-family:inherit;
+  }
+  .select:focus{ border-color:var(--accent); }
+  .select-arrow { position:absolute; right:14px; top:50%; transform:translateY(-50%); pointer-events:none; color:var(--muted); font-size:10px; }
+  .select option { background:#0b0c0f; color:#eaeff4; }
+
+  .toggle{ display:inline-flex; align-items:center; gap:10px; font-size:14px; cursor:pointer; user-select:none; }
+  .toggle input{ width:40px; height:22px; appearance:none; background:#ffffff20; border-radius:99px; position:relative; transition:.3s; cursor:pointer; }
+  .toggle input::after{ content:''; width:18px; height:18px; background:#fff; border-radius:50%; position:absolute; top:2px; left:2px; transition:.3s; box-shadow:0 2px 4px #0005; }
+  .toggle input:checked{ background:var(--accent); }
+  .toggle input:checked::after{ transform:translateX(18px); }
+
+  /* Visual Stage */
+  .stage{ 
+    position:relative; aspect-ratio:16/9; min-height:280px;
+    background:radial-gradient(circle at center, #1b2029 0%, #0d1117 100%);
+    border-radius:20px; border:1px solid var(--border);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    overflow:hidden;
+  }
+  .beat-num{ font-size:clamp(80px, 15vw, 140px); font-weight:900; z-index:2; position:relative; font-variant-numeric:tabular-nums; text-shadow:0 10px 30px #00000080; }
+  
+  .ripple{ position:absolute; border-radius:50%; transform:scale(0); opacity:0; pointer-events:none; }
+  .ripple.anim{ animation:rippleEffect 0.6s ease-out forwards; }
+  
+  @keyframes rippleEffect{
+    0%{ transform:scale(0.2); opacity:0.8; border:10px solid var(--accent); }
+    100%{ transform:scale(2.5); opacity:0; border:0px solid var(--accent); }
+  }
+
+  .visual-ring {
+    position: absolute; width: 200px; height: 200px; border-radius: 50%;
+    border: 4px solid #ffffff08; z-index: 1;
+    transition: transform 0.1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+
+  /* Footer */
+  .foot{ margin-top:auto; padding-top:20px; display:flex; justify-content:space-between; color:var(--muted); font-size:12px; }
+  .kbd-hint span{ background:#ffffff15; padding:2px 6px; border-radius:4px; font-family:monospace; margin:0 2px; border:1px solid #ffffff10; }
+
+  /* Showcase / Fullscreen Mode */
+  body.showcase .container > *:not(.panel){ display:none !important; }
+  body.showcase{ background:#000; justify-content:center; }
+  body.showcase .container{ padding:0; max-width:100%; height:100vh; margin:0; }
+  body.showcase .panel{ border:none; border-radius:0; width:100%; height:100%; background:#000; padding:0; box-shadow:none; gap:0; }
+  body.showcase .info-bar, body.showcase .controls, body.showcase .foot, body.showcase .hr { display:none !important; }
+  body.showcase .stage{ height:100%; border:none; border-radius:0; background:radial-gradient(circle at center, var(--accent-glow, #1b2029) 0%, #000 70%); }
+  
+  /* Floating Exit Button for Mobile Showcase */
+  .exit-showcase {
+    position: fixed; top: 20px; right: 20px; z-index: 999;
+    background: #00000080; color: #fff; border: 1px solid #ffffff30;
+    backdrop-filter: blur(4px); padding: 8px 16px; border-radius: 99px;
+    font-size: 13px; cursor: pointer; display: none;
+  }
+  body.showcase .exit-showcase { display: block; }
+
+</style>
+</head>
+<body>
+
+<div class="container" id="app">
+  <header>
+    <h1>超慢跑節拍器 Pro <span class="badge">Web Audio API</span></h1>
+    <p class="sub">選擇適合的步頻，保持呼吸節奏。建議初學者從 180 BPM 開始。</p>
+  </header>
+
+  <div class="grid" id="presetGrid">
+    <!-- Generated by JS -->
+  </div>
+
+  <div class="panel">
+    <div class="info-bar">
+      <div class="pill active" id="pill-status">準備就緒</div>
+      <div class="pill">BPM: <strong id="val-bpm">--</strong></div>
+      <div class="pill">每 <strong id="val-enc">60</strong> 秒鼓勵</div>
+      <div style="flex:1"></div>
+      <label class="toggle" title="啟用語音教練">
+        <input type="checkbox" id="check-tts" checked>
+        <span>語音鼓勵</span>
+      </label>
+    </div>
+
+    <div class="controls">
+      <div class="select-wrap">
+        <select id="sel-voice" class="select"><option>載入語音中...</option></select>
+        <span class="select-arrow">▼</span>
+      </div>
+      
+      <div class="actions">
+        <button class="btn" id="btn-test">試聽語音</button>
+        <button class="btn primary" id="btn-start">開始跑</button>
+        <button class="btn" id="btn-pause" disabled>暫停</button>
+        <button class="btn danger" id="btn-stop" disabled>結束</button>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="visual-ring" id="visualRing"></div>
+      <div class="ripple" id="ripple"></div>
+      <div class="beat-num" id="beatText">Go</div>
+    </div>
+
+    <div class="foot">
+      <div class="kbd-hint desktop-only">
+        <span>Space</span> 開始/暫停 &nbsp; <span>Esc</span> 結束 &nbsp; <span>F</span> 全螢幕 &nbsp; <span>X</span> 專注模式
+      </div>
+      <div>請保持手機螢幕開啟以維持最佳運作</div>
+    </div>
+  </div>
+</div>
+
+<button class="exit-showcase" id="btn-exit-showcase">退出專注模式</button>
+
+<script>
+/**
+ * 配置與資料
+ */
+const CONFIG = {
+  presets: [
+    { id:'p160', bpm:160, name:'入門暖身', color:'#4ea1ff', class:'c-blue' },
+    { id:'p170', bpm:170, name:'燃脂節奏', color:'#1dd1a1', class:'c-green' },
+    { id:'p180', bpm:180, name:'黃金步頻', color:'#fbc531', class:'c-yellow' },
+    { id:'p190', bpm:190, name:'進階訓練', color:'#ff8f3c', class:'c-orange' },
+    { id:'p200', bpm:200, name:'極限挑戰', color:'#ff4d4f', class:'c-red' },
+  ],
+  encourage: [
+    "保持微笑，肩膀放鬆", "呼吸要順暢，不要憋氣", "核心收緊，腳步輕盈", 
+    "很好，維持這個節奏", "加油，專注當下", "擺臂自然，視線向前",
+    "落地輕巧，保護膝蓋", "你做得很棒，繼續保持"
+  ]
+};
+
+/**
+ * 核心引擎：音訊與時鐘
+ * 使用 Web Audio API 的 Lookahead Scheduler 模式以獲得高精度
+ */
+const Engine = {
+  ctx: null,
+  isPlaying: false,
+  nextNoteTime: 0.0,
+  timerID: null,
+  lookahead: 25.0,  // ms
+  scheduleAhead: 0.1, // sec
+  bpm: 180,
+  beatCount: 0,
+  lastEncourage: 0,
+  
+  // 初始化 AudioContext (需使用者手勢)
+  init() {
+    if(!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if(this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  },
+
+  // 播放單個節拍音效 (頻率稍作變化以區分強弱拍)
+  playClick(time) {
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    
+    // 使用三角波混合正弦波的聽感，或者簡單的方波濾波
+    osc.type = 'triangle'; 
+    
+    // 頻率邏輯：高 BPM 聲音稍高，每 4 拍一個高音
+    const isDownBeat = this.beatCount % 4 === 0;
+    osc.frequency.value = isDownBeat ? 1200 : 800; 
+    
+    // Envelope (包絡線)：短促有力，避免拖泥帶水
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(0.8, time + 0.001);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.03);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    
+    osc.start(time);
+    osc.stop(time + 0.04);
+  },
+
+  // 排程器：計算未來短時間內的節拍
+  scheduler() {
+    while (this.nextNoteTime < this.ctx.currentTime + this.scheduleAhead) {
+      this.playClick(this.nextNoteTime);
+      
+      // 將視覺事件推入佇列，由 requestAnimationFrame 處理
+      UI.scheduleVisual(this.nextNoteTime, this.beatCount);
+      
+      const secondsPerBeat = 60.0 / this.bpm;
+      this.nextNoteTime += secondsPerBeat;
+      this.beatCount++;
+    }
+    
+    // 檢查是否需要語音鼓勵 (不依賴精確音訊時間，依賴掛鐘時間)
+    const now = Date.now();
+    if (this.isPlaying && (now - this.lastEncourage > UI.encourageInterval * 1000)) {
+       TTS.speakRandom();
+       this.lastEncourage = now;
+    }
+
+    this.timerID = setTimeout(() => this.scheduler(), this.lookahead);
+  },
+
+  start() {
+    if (this.isPlaying) return;
+    this.init();
+    this.isPlaying = true;
+    this.beatCount = 0;
+    this.lastEncourage = Date.now();
+    this.nextNoteTime = this.ctx.currentTime + 0.1;
+    this.scheduler();
+    UI.onStart();
+    WakeLock.enable();
+  },
+
+  stop(fullStop = true) {
+    this.isPlaying = false;
+    clearTimeout(this.timerID);
+    if(fullStop) {
+      UI.onStop();
+      WakeLock.disable();
+    } else {
+      UI.onPause();
+    }
+  },
+  
+  toggle() {
+    this.isPlaying ? this.stop(false) : this.start();
+  }
+};
+
+/**
+ * 螢幕恆亮控制
+ */
+const WakeLock = {
+  sentinel: null,
+  async enable() {
+    if ('wakeLock' in navigator) {
+      try {
+        this.sentinel = await navigator.wakeLock.request('screen');
+      } catch (err) { console.log('Wake Lock err:', err); }
+    }
+  },
+  disable() {
+    if (this.sentinel) {
+      this.sentinel.release();
+      this.sentinel = null;
+    }
+  }
+};
+
+/**
+ * TTS 語音合成
+ */
+const TTS = {
+  voices: [],
+  enabled: true,
+  
+  loadVoices() {
+    const fetch = () => {
+      // 優先尋找中文語音
+      this.voices = window.speechSynthesis.getVoices().filter(v => v.lang.includes('zh') || v.lang.includes('TW'));
+      // 如果沒有中文，回退到所有
+      if(this.voices.length === 0) this.voices = window.speechSynthesis.getVoices();
+      UI.renderVoices(this.voices);
+    };
+    if (window.speechSynthesis.onvoiceschanged !== undefined) {
+       window.speechSynthesis.onvoiceschanged = fetch;
+    }
+    fetch(); // 嘗試立即載入
+  },
+
+  speak(text) {
+    if (!this.enabled || !window.speechSynthesis) return;
+    window.speechSynthesis.cancel(); // 中斷前一句
+    const u = new SpeechSynthesisUtterance(text);
+    const selectedURI = document.getElementById('sel-voice').value;
+    const voice = this.voices.find(v => v.voiceURI === selectedURI);
+    if(voice) u.voice = voice;
+    u.rate = 1;
+    u.volume = 1;
+    window.speechSynthesis.speak(u);
+  },
+
+  speakRandom() {
+    const msg = CONFIG.encourage[Math.floor(Math.random() * CONFIG.encourage.length)];
+    this.speak(msg);
+  }
+};
+
+/**
+ * UI 控制與視覺渲染
+ */
+const UI = {
+  els: {},
+  currentPreset: CONFIG.presets[2], // Default 180
+  encourageInterval: 60,
+  visualQueue: [], // { time, count }
+
+  init() {
+    // 綁定 DOM
+    const ids = ['presetGrid','btn-start','btn-pause','btn-stop','btn-test','val-bpm','val-enc','pill-status','beatText','ripple','check-tts','sel-voice','visualRing','btn-exit-showcase'];
+    ids.forEach(id => this.els[id] = document.getElementById(id));
+
+    // 渲染預設按鈕
+    this.renderGrid();
+    this.selectPreset(this.currentPreset);
+
+    // 事件監聽
+    this.els['btn-start'].onclick = () => Engine.start();
+    this.els['btn-pause'].onclick = () => Engine.stop(false);
+    this.els['btn-stop'].onclick = () => Engine.stop(true);
+    this.els['btn-test'].onclick = () => TTS.speak("音訊測試正常，準備開始運動。");
+    this.els['check-tts'].onchange = (e) => TTS.enabled = e.target.checked;
+    this.els['btn-exit-showcase'].onclick = () => this.toggleShowcase(false);
+
+    // 視覺迴圈
+    requestAnimationFrame(this.drawLoop.bind(this));
+    
+    // 鍵盤操作
+    window.addEventListener('keydown', e => {
+      if(e.code === 'Space') { e.preventDefault(); Engine.toggle(); }
+      if(e.code === 'Escape') { 
+          if(document.body.classList.contains('showcase')) this.toggleShowcase(false);
+          else Engine.stop(true); 
+      }
+      if(e.key.toLowerCase() === 'f') this.toggleFullscreen();
+      if(e.key.toLowerCase() === 'x') this.toggleShowcase(true);
+    });
+  },
+
+  renderGrid() {
+    this.els['presetGrid'].innerHTML = CONFIG.presets.map(p => `
+      <div class="card preset ${p.class}" onclick="UI.selectPresetById('${p.id}')" role="button" tabindex="0">
+        <div class="tag">${p.bpm} BPM</div>
+        <div class="bpm-display">${p.bpm}</div>
+        <div class="name">${p.name}</div>
+      </div>
+    `).join('');
+  },
+
+  renderVoices(list) {
+    if(!list || list.length === 0) return;
+    this.els['sel-voice'].innerHTML = list.map(v => 
+      `<option value="${v.voiceURI}">${v.name}</option>`
+    ).join('');
+    // 嘗試恢復上次選擇或預設 Google 中文
+    const prefer = list.find(v => v.name.includes('Google') && v.lang.includes('TW'));
+    if(prefer) this.els['sel-voice'].value = prefer.voiceURI;
+  },
+
+  selectPresetById(id) {
+    const p = CONFIG.presets.find(x => x.id === id);
+    if(p) this.selectPreset(p);
+  },
+
+  selectPreset(p) {
+    this.currentPreset = p;
+    Engine.bpm = p.bpm;
+    
+    // 更新 CSS 變數
+    document.documentElement.style.setProperty('--accent', p.color);
+    document.documentElement.style.setProperty('--accent-glow', p.color + '40'); // 25% opacity
+    
+    // 更新文字
+    this.els['val-bpm'].textContent = p.bpm;
+    this.els['val-enc'].textContent = p.bpm >= 190 ? 30 : 60; // 高強度縮短鼓勵間隔
+    this.encourageInterval = p.bpm >= 190 ? 30 : 60;
+    this.els['pill-status'].textContent = p.name;
+    
+    // 高亮選中卡片
+    document.querySelectorAll('.card.preset').forEach(el => {
+      el.style.opacity = el.textContent.includes(p.name) ? '1' : '0.5';
+      el.style.transform = el.textContent.includes(p.name) ? 'scale(1.02)' : 'scale(1)';
+    });
+
+    if(Engine.isPlaying) TTS.speak(`切換至 ${p.bpm} BPM`);
+  },
+
+  // 接收來自 Audio Scheduler 的視覺事件
+  scheduleVisual(time, count) {
+    this.visualQueue.push({ time, count });
+  },
+
+  // requestAnimationFrame 迴圈
+  drawLoop() {
+    // 安全檢查：AudioContext 是否存在
+    const drawTime = Engine.ctx ? Engine.ctx.currentTime : 0;
+    
+    // 處理佇列中的事件
+    while(this.visualQueue.length && this.visualQueue[0].time <= drawTime) {
+      const event = this.visualQueue.shift();
+      this.triggerBeatVisual(event.count);
+    }
+    
+    requestAnimationFrame(this.drawLoop.bind(this));
+  },
+
+  triggerBeatVisual(count) {
+    const isStrong = count % 4 === 0;
+    
+    // 文字跳動
+    this.els['beatText'].textContent = isStrong ? "●" : "○";
+    this.els['beatText'].style.transform = isStrong ? "scale(1.2)" : "scale(1.05)";
+    setTimeout(() => this.els['beatText'].style.transform = "scale(1)", 100);
+
+    // 漣漪效果 (CSS Animation 重置技巧)
+    const r = this.els['ripple'];
+    r.classList.remove('anim');
+    void r.offsetWidth; // trigger reflow
+    r.classList.add('anim');
+    
+    // 光環呼吸
+    this.els['visualRing'].style.transform = isStrong ? "scale(1.1)" : "scale(1.02)";
+    this.els['visualRing'].style.borderColor = isStrong ? "var(--accent)" : "#ffffff10";
+  },
+
+  onStart() {
+    this.els['btn-start'].style.display = 'none';
+    this.els['btn-pause'].disabled = false;
+    this.els['btn-pause'].style.display = 'inline-flex';
+    this.els['btn-stop'].disabled = false;
+    this.els['pill-status'].classList.add('active');
+    TTS.speak("開始運動，保持節奏");
+  },
+
+  onPause() {
+    this.els['btn-start'].style.display = 'inline-flex';
+    this.els['btn-start'].textContent = "繼續";
+    this.els['btn-pause'].style.display = 'none';
+    this.els['pill-status'].classList.remove('active');
+  },
+
+  onStop() {
+    this.els['btn-start'].style.display = 'inline-flex';
+    this.els['btn-start'].textContent = "開始跑";
+    this.els['btn-pause'].style.display = 'none';
+    this.els['btn-stop'].disabled = true;
+    this.els['pill-status'].classList.remove('active');
+    this.els['beatText'].textContent = "Go";
+    TTS.speak("運動結束，辛苦了");
+  },
+
+  toggleFullscreen() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+    else if (document.exitFullscreen) document.exitFullscreen();
+  },
+
+  toggleShowcase(active) {
+    if(active) document.body.classList.add('showcase');
+    else document.body.classList.remove('showcase');
+  }
+};
+
+// 啟動
+TTS.loadVoices();
+UI.init();
+
+</script>
+</body>
+</html>
